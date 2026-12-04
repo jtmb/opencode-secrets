@@ -41,8 +41,10 @@ alone does not enable the vault or the tools.
 
 ## Use the panel
 
-1. From a session, open **Secrets** in the header, panel menu, or command
-   palette. Create a vault with at least 12 Unicode code points and confirm the
+1. Open **Secrets** in the left sidebar (under Automations), or from a session
+   in the header, panel menu, or command palette. The sidebar entry needs the
+   app's own Automations row (checked on Desktop 2.4.3); without that row it
+   is not shown. Create a vault with at least 12 Unicode code points and confirm the
    passphrase. There is no recovery path if you forget it.
 2. Choose **New secret**. Give it a name, an alias such as `BUILD_TOKEN`, and a
    value. Use **Ask** unless you want the configured operation to run without a

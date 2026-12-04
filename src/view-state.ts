@@ -17,9 +17,38 @@ export function readStatus(value: unknown): VaultStatus {
   throw new Error(SERVICE_UNAVAILABLE)
 }
 
-export async function fetchStatus(fetch: () => Promise<unknown>) {
-  try { return { status: readStatus(await fetch()) } as const }
-  catch { return { error: SERVICE_UNAVAILABLE } as const }
+const startupRetryDelays = [200, 400, 800, 1600, 2400, 3600]
+function delay(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (signal?.aborted) { resolve(); return }
+    const timer = setTimeout(finish, ms)
+    function finish() {
+      clearTimeout(timer)
+      signal?.removeEventListener("abort", finish)
+      resolve()
+    }
+    signal?.addEventListener("abort", finish, { once: true })
+  })
+}
+type StatusResult = { status: VaultStatus; error?: never } | { error: typeof SERVICE_UNAVAILABLE; status?: never }
+
+export async function fetchStatus(
+  fetch: () => Promise<unknown>,
+  { startup = false, signal, isCurrent = () => true, wait = delay }:
+    { startup?: boolean; signal?: AbortSignal; isCurrent?: () => boolean; wait?: typeof delay } = {},
+): Promise<StatusResult> {
+  const active = () => !signal?.aborted && isCurrent()
+  for (let attempt = 0; active(); attempt++) {
+    try { return { status: readStatus(await fetch()) } }
+    catch (err) {
+      // The host can serve requests before it has registered this location's
+      // plugin RPC. Only retry that typed error, and only for read-only status.
+      if (!startup || !err || typeof err !== "object" || !("type" in err) || err.type !== "rpc.unavailable" ||
+        attempt >= startupRetryDelays.length || !active()) break
+      await wait(startupRetryDelays[attempt], signal)
+    }
+  }
+  return { error: SERVICE_UNAVAILABLE }
 }
 
 export function credentialRequest(input?: string) {

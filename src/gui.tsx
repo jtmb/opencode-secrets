@@ -3,6 +3,7 @@ import { Schema } from "effect"
 import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show, untrack } from "solid-js"
 import css from "./gui.css?raw"
 import { SecretsRpc } from "./rpc"
+import { addSidebarEntry } from "./sidebar-entry"
 import { credentialRequest, fetchStatus, OPEN_KEYBIND, SERVICE_UNAVAILABLE, type VaultStatus } from "./view-state"
 import { LockView } from "./views/lock"
 import { VaultSettings } from "./views/settings"
@@ -36,37 +37,44 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     // Deliberately not reactive or persisted; no Store, log, chat, or event carries the token.
     let token: string | undefined
     let alive = true
-    let sequence = 0
-    let inFlight = 0
+    let statusRequest: AbortController | undefined
     let lastClient = ctx.client
     let fallback: DialogHandle | undefined
     const rpc = () => ctx.client.rpc(SecretsRpc)
     const options = (directory?: string) => ({ location: directory ? { directory } : undefined })
     const currentDirectory = () => ctx.sessions.current()?.directory
+    const statusDirectory = createMemo(currentDirectory)
     const invalidate = () => { token = undefined; bump((n) => n + 1) }
 
-    async function refresh() {
-      const id = ++sequence
+    async function refresh(startup = false) {
+      if (!alive) return
+      statusRequest?.abort()
+      const request = new AbortController()
+      statusRequest = request
+      const { signal } = request
       const directory = currentDirectory()
       const client = ctx.client
-      inFlight++
+      const isCurrent = () => alive && !signal.aborted && currentDirectory() === directory && ctx.client === client
       try {
-        const next = await fetchStatus(() => client.rpc(SecretsRpc).status({}, options(directory)))
-        if (!alive || id !== sequence || currentDirectory() !== directory || ctx.client !== client) return
+        const next = await fetchStatus(() => client.rpc(SecretsRpc).status({}, { ...options(directory), signal }),
+          { startup, signal, isCurrent })
+        if (!isCurrent()) return
         setStatus(next.status)
         setError(next.error)
         if (token && (!next.status || next.status.locked)) invalidate()
-      } finally { inFlight-- }
+      } finally { if (statusRequest === request) statusRequest = undefined }
     }
 
-    async function authorize(input: { passphrase: string; confirmation: string; acknowledged: boolean }, create: boolean) {
-      const directory = currentDirectory()
-      const client = ctx.client
-      const target = client.rpc(SecretsRpc)
+    async function authorize(input: { passphrase: string; confirmation: string; acknowledged: boolean },
+      form: { mode: "create" | "unlock"; directory?: string; client: typeof ctx.client }, isCurrent: () => boolean) {
+      let sent = false
       try {
-        const reply = (create ? await target.create(input, options(directory))
-          : await target.unlock({ passphrase: input.passphrase }, options(directory))) as { token?: unknown }
-        if (!alive || ctx.client !== client || currentDirectory() !== directory ||
+        if (!isCurrent()) return false
+        const target = form.client.rpc(SecretsRpc)
+        sent = true
+        const reply = (form.mode === "create" ? await target.create(input, options(form.directory))
+          : await target.unlock({ passphrase: input.passphrase }, options(form.directory))) as { token?: unknown }
+        if (!isCurrent() ||
             !reply || typeof reply.token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(reply.token)) return false
         token = reply.token
         bump((n) => n + 1)
@@ -75,7 +83,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       finally {
         input.passphrase = ""
         input.confirmation = ""
-        if (alive) await refresh()
+        if (sent && isCurrent()) await refresh()
       }
     }
 
@@ -102,7 +110,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
           </ui.Dialog>
         ))
       }
-      void refresh()
+      if (!statusRequest) void refresh()
     }
 
     function VaultPane(props: { session: () => MountedSession | undefined; initialVariable?: string; dialog?: boolean }) {
@@ -161,6 +169,30 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         selectTab("secrets")
       })
       const authenticated = createMemo(() => { generation(); return !!token && status()?.locked === false })
+      const lockMode = createMemo(() => {
+        const vault = status()
+        if (!vault || error() || authenticated()) return undefined
+        return vault.initialized ? "unlock" as const : "create" as const
+      })
+      // Keep form identity across status polls, not across a session visit,
+      // client change, or a change from first-run creation to unlock.
+      const lockForm = createMemo(() => {
+        const mode = lockMode()
+        if (!mode) return undefined
+        const session = props.session()
+        return { mode, visit: session?.visit, directory: session?.directory, client: ctx.client }
+      })
+      function submitLockForm(form: NonNullable<ReturnType<typeof lockForm>>, input: Parameters<typeof authorize>[0]) {
+        return authorize(input, form, () => {
+          const session = ctx.sessions.current()
+          return alive && mounted && session?.visit === form.visit && session?.directory === form.directory &&
+            ctx.client === form.client && lockForm() === form
+        })
+      }
+      function paneStatusLabel() {
+        const vault = status()
+        return vault ? vault.locked ? "Locked" : `${vault.count} saved` : undefined
+      }
       const visible = () => filterSecrets(items() ?? [], search())
       const detailItem = () => items()?.find((item) => item.id === selected())
       const panelVisible = () => {
@@ -376,14 +408,14 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       return (
         <section class="opencode-secrets" classList={{ "opencode-secrets-dialog-content": props.dialog === true }} aria-label="Secrets">
           <header class="opencode-secrets-header">
-            <Show when={paneHeading()}>{(heading) =>
-              <ui.IconButton icon="arrow-left" label="Back to secrets" onClick={() => heading().back()} />
-            }</Show>
+            <Show when={paneHeading()}>
+              <ui.IconButton icon="arrow-left" label="Back to secrets" onClick={() => paneHeading()?.back()} />
+            </Show>
             <div class="opencode-secrets-heading">
               <Show when={!props.dialog || paneHeading() || (authenticated() && tab() === "activity")}>
                 <h2>{paneHeading()?.title ?? (authenticated() && tab() === "activity" ? "Vault activity" : "Secrets")}</h2>
               </Show>
-              <Show when={status()}>{(state) => <small>{state().locked ? "Locked" : `${state().count} saved`}</small>}</Show>
+              <Show when={paneStatusLabel()}><small>{paneStatusLabel()}</small></Show>
             </div>
             <Show when={authenticated()}>
               <div class="opencode-secrets-actions opencode-secrets-header-actions">
@@ -392,7 +424,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                   <ui.Button variant="ghost" size="small" onClick={() => setShowRecipes(true)}>Build recipes</ui.Button>
                   <ui.Button variant="contrast" size="small" onClick={() => setNewForm({ variable: "" })}>New secret</ui.Button>
                 </Show>
-                <Show when={paneHeading()}>{(heading) => heading().actions()}</Show>
+                <Show when={paneHeading()}>{paneHeading()?.actions()}</Show>
                 <Show when={tab() === "activity"}>
                   <ui.Button variant="contrast" size="small" busy={activityPending()} disabled={activityPending()}
                     onClick={() => { if (!activityPending()) void loadAuxiliary() }}>
@@ -404,12 +436,14 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
           </header>
           <Show when={!error()} fallback={<div class="opencode-secrets-field">
             <p role="alert">{SERVICE_UNAVAILABLE}</p>
-            <div><ui.Button variant="contrast" onClick={() => void refresh()}>Retry</ui.Button></div>
+            <div><ui.Button variant="contrast" onClick={() => { setError(undefined); void refresh() }}>Retry</ui.Button></div>
           </div>}>
             <Show when={status()} fallback={<div role="status" aria-label="Loading vault"><ui.Loader /></div>}>
-              {(state) => <Show when={authenticated()} fallback={
-                <LockView ui={ui} create={!state().initialized} retrySeconds={state().retrySeconds}
-                  submit={(input) => authorize(input, !state().initialized)} />
+              <Show when={authenticated()} fallback={
+                <Show when={lockForm()} keyed>{(form) =>
+                  <LockView ui={ui} create={form.mode === "create"} retrySeconds={status()?.retrySeconds ?? 0}
+                    submit={(input) => submitLockForm(form, input)} />
+                }</Show>
               }>
                 <div class="opencode-secrets-tabs" role="tablist" aria-label="Vault views">
                   <For each={tabs}>{({ key, label }) => (
@@ -430,7 +464,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                 <div class="opencode-secrets-tabbody" role="tabpanel" id={`${tabID}-body`} aria-labelledby={`${tabID}-${tab()}`}>
                  <Show when={tab() === "secrets"} fallback={<Show when={tab() === "settings"}
                     fallback={<ActivityView ui={ui} entries={activity()} failed={auxError()} pending={activityPending()} openChat={openAuditChat} />}>
-                   <VaultSettings ctx={ctx} idle={state().idleMinutes} actions={settingsActions} />
+                    <VaultSettings ctx={ctx} idle={status()?.idleMinutes ?? 0} actions={settingsActions} />
                  </Show>}>
                  <Show when={!showRecipes()} fallback={<RecipeView ctx={ctx} credentials={items() ?? []}
                    bindings={recipeBindings()} failed={auxError() || listError()} retry={() => { void load(); void loadAuxiliary() }}
@@ -485,7 +519,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
                  </Show>
                  </Show>
                 </div>
-              </Show>}
+              </Show>
             </Show>
           </Show>
         </section>
@@ -523,12 +557,21 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
         open(ctx.sessions.current(), variable ?? "")
       },
     })
+    function headerLabel() {
+      // Snapshot once: separately compiled JSX branches can re-run while
+      // a session change clears the previous vault status.
+      const vault = status()
+      if (!vault) return "Secrets"
+      return vault.locked ? "Secrets · Locked" : `Secrets · ${vault.count}`
+    }
     ctx.add(Slot, {
       at: "session.header", order: 24,
       render: (input) => <ui.Button variant="ghost-muted" size="small" icon="lock" onClick={() => open(input.session)}>
-        {status() ? status()!.locked ? "Secrets · Locked" : `Secrets · ${status()!.count}` : "Secrets"}
+        {headerLabel()}
       </ui.Button>,
     })
+
+    addSidebarEntry(ctx, { id: ctx.id, title: "Secrets", icon: "lock", order: 24, panelKey, fallback: () => open() })
 
     createEffect(() => {
       const client = ctx.client
@@ -558,18 +601,21 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       onCleanup(() => stop.forEach((dispose) => dispose()))
     })
     createEffect(() => {
-      currentDirectory()
+      const visit = ctx.sessions.current()?.visit
+      untrack(() => { if (pendingForm()?.visit !== visit) setPendingForm(undefined) })
+    })
+    createEffect(() => {
+      statusDirectory()
       const client = ctx.client
       untrack(() => {
         if (client !== lastClient) { lastClient = client; invalidate() }
-        if (pendingForm()?.visit !== ctx.sessions.current()?.visit) setPendingForm(undefined)
         setStatus(undefined)
         setError(undefined)
-        void refresh()
+        void refresh(true)
       })
     })
-    const timer = setInterval(() => { if (!inFlight && (status() || !error())) void refresh() }, 1000)
-    return () => { alive = false; token = undefined; clearInterval(timer); fallback?.close() }
+    const timer = setInterval(() => { if (!statusRequest && (status() || !error())) void refresh() }, 1000)
+    return () => { alive = false; statusRequest?.abort(); token = undefined; clearInterval(timer); fallback?.close() }
 }
 
 export default Plugin.define({ ...definition, setup })

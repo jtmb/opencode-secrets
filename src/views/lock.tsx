@@ -23,7 +23,7 @@ export function LockView(props: Props) {
     (props.create ? creation().ready : !!value().length && value().length <= 1024)
 
   async function submit() {
-    if (!ready()) return
+    if (!live || !ready()) return
     setBusy(true)
     setFailed(false)
     const input = { passphrase: value(), confirmation: confirm(), acknowledged: ack() }

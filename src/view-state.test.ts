@@ -48,6 +48,58 @@ test("GUI projects only validated public status fields", () => {
 
 test("a rejected or malformed status is a generic unavailable state", async () => {
   const degraded = { error: SERVICE_UNAVAILABLE } as const
-  expect(await fetchStatus(async () => { throw new Error("internal exception") })).toEqual(degraded)
-  expect(await fetchStatus(async () => ({ type: "rpc.unavailable" }))).toEqual(degraded)
+  const wait = async () => { throw new Error("non-startup errors must not retry") }
+  expect(await fetchStatus(async () => { throw new Error("internal exception") }, { startup: true, wait })).toEqual(degraded)
+  expect(await fetchStatus(async () => { throw { type: "rpc.invalid_input" } }, { startup: true, wait })).toEqual(degraded)
+  expect(await fetchStatus(async () => ({ type: "rpc.unavailable" }), { startup: true, wait })).toEqual(degraded)
+})
+
+test("cold harness startup recovers from missing RPC registration without manual Retry", async () => {
+  let calls = 0
+  const status = { initialized: false, locked: true, count: 0, idleMinutes: 0, retrySeconds: 0 } as const
+  const waits: number[] = []
+  expect(await fetchStatus(async () => {
+    if (++calls < 3) throw { type: "rpc.unavailable" }
+    return status
+  }, { startup: true, wait: async (ms) => { waits.push(ms) } })).toEqual({ status })
+  expect(calls).toBe(3)
+  expect(waits).toEqual([200, 400])
+})
+
+test("a disabled or unregistered RPC still shows unavailable after a bounded wait", async () => {
+  let calls = 0
+  const waits: number[] = []
+  expect(await fetchStatus(async () => {
+    calls++
+    throw { type: "rpc.unavailable" }
+  }, { startup: true, wait: async (ms) => { waits.push(ms) } })).toEqual({ error: SERVICE_UNAVAILABLE })
+  expect(calls).toBe(7)
+  expect(waits.reduce((sum, ms) => sum + ms, 0)).toBe(9000)
+})
+
+test("a steady-state RPC miss fails after one request with no backoff", async () => {
+  let calls = 0
+  expect(await fetchStatus(async () => {
+    calls++
+    throw { type: "rpc.unavailable" }
+  }, { wait: async () => { throw new Error("steady-state status must not retry") } }))
+    .toEqual({ error: SERVICE_UNAVAILABLE })
+  expect(calls).toBe(1)
+})
+
+test("aborting a pending startup wait clears the timer and stops retries", async () => {
+  let calls = 0
+  const request = new AbortController()
+  const result = fetchStatus(async () => {
+    calls++
+    throw { type: "rpc.unavailable" }
+  }, { startup: true, signal: request.signal })
+  await Promise.resolve()
+  request.abort()
+  const completed = await Promise.race([
+    result.then(() => true),
+    new Promise<boolean>((resolve) => queueMicrotask(() => queueMicrotask(() => resolve(false)))),
+  ])
+  expect(completed).toBe(true)
+  expect(calls).toBe(1)
 })
