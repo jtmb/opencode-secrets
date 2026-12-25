@@ -51,6 +51,16 @@ export async function fetchStatus(
   return { error: SERVICE_UNAVAILABLE }
 }
 
+/**
+ * Card 30: a window gets exactly one auto-unlock chance, and it is used up on the first initialized status it sees,
+ * whether locked or not. Otherwise a window that first saw the vault unlocked would reopen it after a manual lock
+ * or the idle auto-lock.
+ */
+export function autoUnlockStep(tried: boolean, hasToken: boolean, status: VaultStatus | undefined) {
+  if (tried || !status?.initialized) return { tried, unlock: false }
+  return { tried: true, unlock: !hasToken && status.locked }
+}
+
 export function credentialRequest(input?: string) {
   const variable = input?.trim() ?? ""
   return validateVariable(variable) ? variable : undefined

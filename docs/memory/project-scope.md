@@ -1,5 +1,5 @@
 ---
-{"updated":"2026-11-22","claims":[{"evidence":["src/policy.ts","src/vault.ts"],"id":"project-scope","type":"decision"}],"id":"project-scope","kind":"decision","version":1,"sources":["src/policy.ts","src/vault.ts"],"tags":["secrets","vault"],"owner":"opencode-memory","scope":"repo","verified":"2026-11-23","title":"One vault with per-secret project scope"}
+{"updated":"2026-12-17","claims":[{"evidence":["src/policy.ts","src/vault.ts"],"id":"project-scope","type":"decision"}],"id":"project-scope","kind":"decision","version":1,"sources":["src/policy.ts","src/vault.ts"],"tags":["secrets","vault"],"owner":"opencode-memory","scope":"repo","verified":"2026-12-17","title":"One vault with per-secret project scope"}
 ---
 
 # One vault with per-secret project scope

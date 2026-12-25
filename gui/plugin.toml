@@ -1,0 +1,24 @@
+# Secrets' OpenCode 2.6 GUI: a Psychoscript plugin (contract 1.21), zero-build plain .js over the compiled core
+# (lib/core.js from src/gui-core.ts). Card 12.5: the Secrets side panel, header button, menu item and commands.
+# server-write: the vault RPC (opencode-secrets.vault) through Server.RpcAsync. secrets: the remembered unlock in
+# the OS keychain (Secrets.GetAsync/SetAsync/DeleteAsync). Browser password fills are withdrawn on 2.6 (plan Q3
+# default): the server tools never expose values; the fill tool stays unavailable without a main-process fill service.
+id = "opencode-secrets"
+name = "Secrets"
+version = "0.1.0"
+contract = "1.21"
+description = "Local passphrase vault for OpenCode Desktop."
+entry = "init.js"
+capabilities = [
+  "server-write",
+  "secrets",
+]
+
+# Selected panel tab (legacy Store.global `ui`), plain data.
+[[stores]]
+name = "ui"
+scope = "global"
+
+[[stores]]
+name = "sidebar-order"
+scope = "global"

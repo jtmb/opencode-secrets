@@ -23,9 +23,26 @@ afterEach(async () => {
   cleanup.clear()
 })
 
-test("only reveal declares a value in its RPC output schema", () => {
+test("only reveal and claimFill declare a value in their RPC output schema", () => {
+  // claimFill (card 29) releases one approved fill's value to the panel capability, like reveal; nothing else may.
   const methods = Object.entries(SecretsRpc.methods)
-  expect(methods.filter(([, method]) => JSON.stringify(method.output).includes('"value"')).map(([name]) => name)).toEqual(["reveal"])
+  expect(methods.filter(([, method]) => JSON.stringify(method.output).includes('"value"')).map(([name]) => name).sort())
+    .toEqual(["claimFill", "reveal"])
+})
+test("recipe and approval schemas cover the fixed command shape additively", () => {
+  const setRecipe = SecretsRpc.methods.setRecipe as unknown as { input: { properties: { recipe: { anyOf: Array<{ required: string[]; properties: { kind: { const: string } } }> } } } }
+  const shapes = setRecipe.input.properties.recipe.anyOf
+  expect(shapes.map((shape) => shape.properties.kind.const)).toEqual(["github-actions-dispatch", "command"])
+  expect(shapes[1]!.required).toEqual(expect.arrayContaining(["id", "kind", "command", "args", "cwd", "newline"]))
+  const approval = SecretsRpc.methods.pendingApprovals as unknown as {
+    output: { properties: { approvals: { items: { properties: { request: { properties: Record<string, unknown>; required: string[] } } } } } }
+  }
+  const request = approval.output.properties.approvals.items.properties.request
+  expect(request.properties).toHaveProperty("args")
+  expect(request.properties).toHaveProperty("newline")
+  expect(request.required).not.toContain("args")
+  expect(request.required).not.toContain("newline")
+  expect(request.required).toEqual(expect.arrayContaining(["destination", "ref", "recipeRevision", "valueVersion"]))
 })
 test("status needs no token and doesn't expose the vault", async () => {
   const { app } = await fixture({ initialized: false })

@@ -6,13 +6,17 @@
   "description": "Local passphrase vault for OpenCode Desktop.",
   "license": "MIT",
   "scripts": {
-    "build": "node ./scripts/toolchain.mjs build",
-    "test": "bun test",
-    "typecheck": "node ./scripts/toolchain.mjs typecheck"
+    "build:gui-core": "node scripts/build-gui-core.mjs",
+    "check:build-id": "node scripts/stamp-build-id.mjs --check",
+    "check:gui": "node --import ./tests/ui-props-guard.mjs --test tests/gui-page.test.mjs",
+    "check:gui-core": "node scripts/build-gui-core.mjs --check",
+    "test": "bun test src",
+    "typecheck": "node scripts/typecheck.mjs",
+    "verify": "npm run check:build-id && npm run check:gui-core && npm run typecheck && npm test && npm run check:gui"
   },
   "exports": {
     ".": "./src/index.ts",
-    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./gui-experimental": "./gui/plugin.toml",
     "./rpc": "./src/rpc.ts"
   },
   "dependencies": {
@@ -23,10 +27,7 @@
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "@types/node": "^24.0.0",
-    "happy-dom": "^21.0.4",
-    "solid-js": "^1.9.17",
     "typescript": "^7.0.2",
-    "vite": "^7.3.7",
-    "vite-plugin-solid": "^2.11.10"
+    "vite": "^7.3.7"
   }
 }

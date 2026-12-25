@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { dispatchBuild, parseRecipe, type BuildRecipe } from "./recipes"
+import { commandLine, dispatchBuild, parseRecipe, visibleText, type BuildRecipe, type CommandRecipe } from "./recipes"
 
 const recipe: BuildRecipe = {
   id: "build", kind: "github-actions-dispatch", owner: "fixture-owner",
@@ -19,8 +19,59 @@ test("rejects path separators and dot-segments in endpoint segments", () => {
   for (const workflow of ["a/b", "..", "%2f", "a?x=1", "a\\b"]) expect(() => parseRecipe({ ...recipe, workflow })).toThrow()
 })
 test("allows fixed refs with slash but rejects invalid ref syntax", () => {
-  expect(parseRecipe({ ...recipe, ref: "release/v2" }).ref).toBe("release/v2")
+  const release = parseRecipe({ ...recipe, ref: "release/v2" })
+  expect(release.kind === "github-actions-dispatch" && release.ref).toBe("release/v2")
   for (const ref of ["a/../b", "a/.b", "a//b", "release/", "feature.lock"]) expect(() => parseRecipe({ ...recipe, ref })).toThrow()
+})
+
+const commandRecipe: CommandRecipe = {
+  id: "fixed-command", kind: "command", command: "/usr/bin/sudo",
+  args: ["-S", "/usr/bin/dpkg", "-i", "/tmp/update file.deb"], cwd: "/srv/updates", newline: true,
+}
+
+test("validates and freezes an owner fixed command recipe", () => {
+  const parsed = parseRecipe(commandRecipe)
+  expect(parsed).toEqual(commandRecipe)
+  expect(Object.isFrozen(parsed)).toBe(true)
+  expect(parsed.kind === "command" && Object.isFrozen(parsed.args)).toBe(true)
+  expect(commandLine(commandRecipe)).toBe('/usr/bin/sudo -S /usr/bin/dpkg -i "/tmp/update file.deb"')
+})
+
+test("an approval writes out characters that hide or reorder text", () => {
+  expect(commandLine({ command: "/bin/tool", args: ["a\u202egpj.exe", "b\u2028c", "\u200b", "\\u{202e}"] }))
+    .toBe('/bin/tool "a\\u{202e}gpj.exe" "b\\u{2028}c" "\\u{200b}" "\\\\u{202e}"')
+  expect(visibleText("/srv/\u2066updates\u2069")).toBe("/srv/\\u{2066}updates\\u{2069}")
+  expect(visibleText("/srv/mises à jour/更新")).toBe("/srv/mises à jour/更新")
+})
+
+test("command recipe rejects relative paths, bad arguments, extra fields and wrong types", () => {
+  const bad: unknown[] = [
+    { ...commandRecipe, command: "sudo" },
+    { ...commandRecipe, command: "" },
+    { ...commandRecipe, command: "/usr/bin/sudo\0" },
+    { ...commandRecipe, cwd: "relative/dir" },
+    { ...commandRecipe, cwd: "" },
+    { ...commandRecipe, cwd: "/tmp\ndir" },
+    { ...commandRecipe, newline: "yes" },
+    { ...commandRecipe, args: "not-a-list" },
+    { ...commandRecipe, args: Array.from({ length: 33 }, () => "a") },
+    { ...commandRecipe, args: ["a".repeat(513)] },
+    { ...commandRecipe, args: ["bad\0arg"] },
+    { ...commandRecipe, args: [1] },
+    { ...commandRecipe, env: { TOKEN: "x" } },
+    { ...commandRecipe, shell: true },
+    { ...commandRecipe, id: "bad id" },
+  ]
+  for (const candidate of bad) expect(() => parseRecipe(candidate)).toThrow()
+  expect(() => parseRecipe({ ...commandRecipe, args: Array.from({ length: 32 }, () => "a".repeat(512)) })).not.toThrow()
+  expect(() => parseRecipe({ ...commandRecipe, command: "C:\\Program Files\\tool.exe", cwd: "C:/work" })).not.toThrow()
+})
+
+test("github dispatch refuses a command recipe record and dispatchBuild never runs a command", async () => {
+  let attempted = false
+  expect(await dispatchBuild(commandRecipe as never, key, { transport: transport(() => { attempted = true; return new Response() }) }))
+    .toBe("unavailable")
+  expect(attempted).toBe(false)
 })
 test("only the authorized request header contains the value and the outcome is fixed", async () => {
   const before = process.env.CANARY_TOKEN

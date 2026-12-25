@@ -1,0 +1,35 @@
+{
+  "notes": {
+    "dedicated-tool-original": {
+      "archive": "docs/memory/archive/dedicated-tool-original.md",
+      "at": "2026-11-28T17:58:14+00:00",
+      "note_sha256": "5148e3a252e82537d8fe9cf833d7a7d92f8318c4b11d4af530c2cc7663b3ce36",
+      "origin": "user-instruction",
+      "reason": "Consolidate the two superseded delivery notes into the decision that replaced them; no decision changed",
+      "redirect": "trusted-build-recipes",
+      "review": {
+        "basis": "user-instruction",
+        "recorded": "2026-11-28T17:58:14+00:00",
+        "reference": "Owner-requested memory consolidation, 2026-11-28 coordinator directive; sources re-reviewed"
+      },
+      "scope": "repo",
+      "state": "merged"
+    },
+    "shell-delivery-proposal": {
+      "archive": "docs/memory/archive/shell-delivery-proposal.md",
+      "at": "2026-11-28T17:57:56+00:00",
+      "note_sha256": "0ab8fa0414d731cbb92fb4c08ceb4f855e55a59157da91ee51374dd6532f5272",
+      "origin": "user-instruction",
+      "reason": "Consolidate the two superseded delivery notes into the decision that replaced them; no decision changed",
+      "redirect": "trusted-build-recipes",
+      "review": {
+        "basis": "user-instruction",
+        "recorded": "2026-11-28T17:57:56+00:00",
+        "reference": "Owner-requested memory consolidation, 2026-11-28 coordinator directive; sources re-reviewed"
+      },
+      "scope": "repo",
+      "state": "merged"
+    }
+  },
+  "version": 1
+}

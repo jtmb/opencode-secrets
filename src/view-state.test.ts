@@ -1,5 +1,21 @@
 import { expect, test } from "bun:test"
-import { credentialRequest, fetchStatus, passphraseState, readStatus, retryLabel, SERVICE_UNAVAILABLE } from "./view-state"
+import { autoUnlockStep, credentialRequest, fetchStatus, passphraseState, readStatus, retryLabel, SERVICE_UNAVAILABLE } from "./view-state"
+
+// Card 30 review finding 1: one auto-unlock chance per window, used up on the first initialized status.
+test("auto-unlock runs once, only when the first status is locked; a later lock stays locked", () => {
+  const status = (locked: boolean) => ({ initialized: true, locked, count: 1, idleMinutes: 0 as const, retrySeconds: 0 })
+  // Window opened while unlocked, then the owner locks: no auto-unlock.
+  let step = autoUnlockStep(false, true, status(false))
+  expect(step).toEqual({ tried: true, unlock: false })
+  expect(autoUnlockStep(step.tried, false, status(true)).unlock).toBe(false)
+  // Window opened while locked: unlock once, never again.
+  step = autoUnlockStep(false, false, status(true))
+  expect(step).toEqual({ tried: true, unlock: true })
+  expect(autoUnlockStep(step.tried, false, status(true)).unlock).toBe(false)
+  // No status or an uninitialized vault keeps the chance for later.
+  expect(autoUnlockStep(false, false, undefined)).toEqual({ tried: false, unlock: false })
+  expect(autoUnlockStep(false, false, { ...status(true), initialized: false })).toEqual({ tried: false, unlock: false })
+})
 
 test("first run counts Unicode code points rather than UTF-16 units", () => {
   const value = "😀".repeat(12)

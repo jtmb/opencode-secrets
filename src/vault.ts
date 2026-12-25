@@ -4,15 +4,16 @@ import { homedir } from "node:os"
 import { isAbsolute, join, posix, win32 } from "node:path"
 import { decrypt, deriveKey, encrypt, generateKey, generateSalt, itemAad, readScryptParameters, SCRYPT_DEFAULT, unwrapKey, wrapKey, type Envelope, type ScryptParameters } from "./crypto"
 import { projectMatches, validateVariable, type AccessPolicy } from "./policy"
-import { parseRecipe, type BuildRecipe } from "./recipes"
+import { parseRecipe, type Recipe } from "./recipes"
 import { makeRedactor, type RedactionSource } from "./redact"
-import { validPassphrase } from "./validation"
-export { validPassphrase } from "./validation"
+import { siteOrigin, validPassphrase } from "./validation"
+export { siteOrigin, validPassphrase } from "./validation"
 
 type IdleMinutes = 0 | 15 | 60 | 240
 type Header = { format: 1; id: string; kdf: ScryptParameters; salt: string; key: Envelope }
 type Disk = { header: Header; body: Envelope }
-export type CredentialInput = { name: string; variable: string; description?: string; projects?: string[]; commands?: string[]; policy?: AccessPolicy }
+// `sites`: exact https origins where the value may be filled into a sign-in page's password field (card 29).
+export type CredentialInput = { name: string; variable: string; description?: string; projects?: string[]; commands?: string[]; sites?: string[]; policy?: AccessPolicy }
 export type Credential = Required<CredentialInput> & { id: string; valueVersion: number; createdAt: number; updatedAt: number; lastUsedAt: number | null; useCount: number }
 type Stored = Credential & { value: Envelope; key: Envelope }
 export type AuditEvent = {
@@ -20,9 +21,12 @@ export type AuditEvent = {
   variables: string[]; exitCode: number | null; session?: string; agent?: string;
   operation?: string; cwd?: string; valueVersions?: number[];
 }
-export type RecipeBinding = { recipe: BuildRecipe; credentialId: string; revision: string }
+export type RecipeBinding = { recipe: Recipe; credentialId: string; revision: string }
 export type RecipeAuthorization = RecipeBinding & {
   variable: string; valueVersion: number; policy: "allow" | "ask"; project: string; stamp: string;
+}
+export type FillAuthorization = {
+  credentialId: string; variable: string; valueVersion: number; policy: "allow" | "ask"; site: string; project: string; stamp: string;
 }
 type Body = { items: Stored[]; audit: AuditEvent[]; idleMinutes: IdleMinutes; recipes: RecipeBinding[] }
 type Clock = { now(): number; schedule(callback: () => void, milliseconds: number): unknown; cancel(token: unknown): void }
@@ -70,22 +74,27 @@ export function vaultDirectory(os: NodeJS.Platform = process.platform, env = pro
 }
 
 function metadata({ value: _value, key: _key, ...item }: Stored): Credential {
-  return structuredClone(item)
+  // Items saved before card 29 have no site list: they may be filled nowhere.
+  return structuredClone({ ...item, sites: item.sites ?? [] })
 }
+
 
 function itemInput(value: CredentialInput, existing: readonly string[]): Required<CredentialInput> {
   const name = value.name?.trim()
   const description = value.description ?? ""
   const projects = value.projects ?? []
   const commands = value.commands ?? []
+  const sites = value.sites ?? []
   const policy = value.policy ?? "ask"
   if (!name || name.length > 128 || typeof description !== "string" || description.length > 512 ||
       !validateVariable(value.variable, existing) || !["allow", "ask", "deny"].includes(policy) ||
       !Array.isArray(projects) || projects.length > 32 ||
       projects.some((p) => typeof p !== "string" || !isAbsolute(p) || p.includes("\0") || p.length > 1024) ||
       !Array.isArray(commands) || commands.length > 32 ||
-      commands.some((c) => typeof c !== "string" || !c.trim() || c.length > 512 || /[\0\r\n]/.test(c))) throw invalid()
-  return { name, variable: value.variable, description, policy, projects: [...projects], commands: [...commands] }
+      commands.some((c) => typeof c !== "string" || !c.trim() || c.length > 512 || /[\0\r\n]/.test(c)) ||
+      !Array.isArray(sites) || sites.length > 16 || sites.some((s) => siteOrigin(s) === undefined) ||
+      new Set(sites).size !== sites.length) throw invalid()
+  return { name, variable: value.variable, description, policy, projects: [...projects], commands: [...commands], sites: [...sites] }
 }
 
 function envelope(id: string, version: number, vaultKey: Buffer, value: Uint8Array) {
@@ -502,7 +511,7 @@ export class Vault {
     })
   }
 
-  async setRecipe(input: BuildRecipe, credentialId: string): Promise<RecipeBinding> {
+  async setRecipe(input: Recipe, credentialId: string): Promise<RecipeBinding> {
     return this.serial(() => this.modify((body) => {
       const recipe = parseRecipe(input)
       if (!body.items.some((item) => item.id === credentialId) ||
@@ -540,9 +549,58 @@ export class Vault {
     return this.serial(() => structuredClone(this.resolveRecipe(id, project).authorization))
   }
 
+  // Card 29 (owner, 2026-12-17: "this should work on any site"): a password may be filled into any https site, within
+  // its project scope, unless its policy is Deny. A site the owner chose "Always on this site" for (`sites`) fills
+  // without asking; every other site asks the owner first, naming the exact site, whatever the secret's policy.
+  private resolveFill(variable: string, site: string, project: string) {
+    const active = this.requireActive()
+    const item = active.body.items.find((entry) => entry.variable === variable)
+    if (!item || item.policy === "deny" || !project || siteOrigin(site) === undefined ||
+        (item.projects.length > 0 && !item.projects.some((root) => projectMatches(project, root)))) {
+      throw new VaultError("UNAVAILABLE", "Secret unavailable.")
+    }
+    const authorization: FillAuthorization = {
+      credentialId: item.id, variable: item.variable, valueVersion: item.valueVersion,
+      policy: (item.sites ?? []).includes(site) ? "allow" : "ask", site, project, stamp: this.authorizationStamp,
+    }
+    return { authorization, item, key: active.key }
+  }
+
+  /** Remembers `site` as a trusted sign-in site for this credential (the owner's "Always on this site"). */
+  async trustSite(credentialId: string, site: string) {
+    return this.serial(() => this.modify((body) => {
+      const item = body.items.find((entry) => entry.id === credentialId)
+      if (!item || siteOrigin(site) === undefined) throw invalid()
+      const sites = item.sites ?? []
+      if (sites.includes(site)) return
+      if (sites.length >= 16) throw invalid()
+      item.sites = [...sites, site]
+      item.updatedAt = this.clock.now()
+    }))
+  }
+
+  async authorizeFill(variable: string, site: string, project: string) {
+    return this.serial(() => structuredClone(this.resolveFill(variable, site, project).authorization))
+  }
+
+  /**
+   * Leases the value for one approved fill after re-checking that nothing changed since the request: same credential,
+   * value version, policy, site list and vault session. Trusted in-process callers only; the caller releases it.
+   */
+  async leaseFill(expected: FillAuthorization) {
+    return this.serial(() => {
+      const { authorization, key, item } = this.resolveFill(expected.variable, expected.site, expected.project)
+      if (authorization.stamp !== expected.stamp || authorization.credentialId !== expected.credentialId ||
+        authorization.valueVersion !== expected.valueVersion || authorization.policy !== expected.policy) {
+        throw new VaultError("UNAVAILABLE", "Secret unavailable.")
+      }
+      return this.leaseValue(key, item)
+    })
+  }
+
   // Starts the fixed adapter while the revalidation lock is still held, but
   // doesn't hold it for network I/O. Lock can cancel the resulting lease.
-  async beginRecipe<T>(expected: RecipeAuthorization, start: (recipe: BuildRecipe, value: Buffer, signal: AbortSignal) => Promise<T>) {
+  async beginRecipe<T>(expected: RecipeAuthorization, start: (recipe: Recipe, value: Buffer, signal: AbortSignal) => Promise<T>) {
     const started = await this.serial(() => {
       const { authorization, key, item } = this.resolveRecipe(expected.recipe.id, expected.project)
       if (authorization.stamp !== expected.stamp || authorization.revision !== expected.revision ||

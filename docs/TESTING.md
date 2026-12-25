@@ -1,80 +1,66 @@
 # Testing Secrets
 
-Run from the plugin directory with the package's frozen dependencies:
+Run from `plugins/secrets` (Node.js 22.12+ and npm; Bun is fetched by `npx` when it is not installed):
 
 ```sh
 npx --yes bun install --frozen-lockfile
-npx --yes bun test
-npx --yes bun run typecheck
-npx --yes bun run build
-node --check dist/gui-experimental.cjs
-node tests/check-gui-bundle.mjs dist/gui-experimental.cjs
+npm run verify
 ```
 
-The unit tests cover crypto, storage, policies, redaction, the recipe adapter and
-broker, approvals, management, isolation and pure view state. The bundle smoke
-test checks GUI registration using mocked registries; it does not prove native
-Desktop behavior. `OPENCODE_SECRETS_BUILD_OUTPUT` lets an isolated build use a
-detached output file instead of rewriting `dist/`.
+`npm run verify` exits 0 when each of these passes:
 
-## Windows UNC checkouts
+- `node scripts/build-gui-core.mjs --check` — `gui/lib/core.js` is current for `src/gui-core.ts` and the pure view
+  modules it re-exports. Rebuild with `node scripts/build-gui-core.mjs`; never hand-edit `gui/lib/core.js`.
+- `node scripts/typecheck.mjs` — TypeScript no-emit check of `src/`.
+- `bun test src` — unit and server tests: vault, crypto, policies, redaction, recipes, the fixed command runner,
+  approvals, management, isolation, fill queue, RPC, view state and server tools (16 files, 196 tests).
+- `node --import ./tests/ui-props-guard.mjs --test tests/gui-page.test.mjs` — 23 host-stub tests of the Psychoscript
+  window half (`gui/init.js`, `gui/lib/*`). Every tree a test reads is checked against `tests/ui-props.json` (the
+  contract 1.22 `ui.*` prop schema). Synthetic data only; the tests assert no passphrase, secret value or token
+  reaches a drawn tree, toast or log.
 
-If Windows tools are running from a UNC checkout (including WSL's Windows
-share), open a disposable PowerShell process at the plugin directory.
-Use a native Windows drive for `TEMP`. Run:
+`tests/psychoscript-host.cjs`, `ui-props-guard.mjs` and `ui-props.json` are vendored copies of the shared host stub
+in `scripts/psychoscript-host-stub/`. The manifest is `gui/plugin.toml` (contract 1.21, capabilities `server-write`
+and `secrets`); `package.json` exports `./gui-experimental` as `./gui/plugin.toml`.
+
+The server half runs on 2.6 with browser fills withdrawn: `src/server.ts` no longer wires a fill service, so the
+`secrets.fill` tool returns `unavailable`; the fill queue management RPC methods stay for compatibility and tests.
+Remembered unlock moved to the window's host `Secrets` service (`Available`/`GetAsync`/`SetAsync`/`DeleteAsync`, key
+`remembered-unlock`) and is tested in `tests/gui-page.test.mjs`. Owner-approved fixed command recipes run through
+`src/command.ts` (`spawn` with `shell: false`, value on stdin only, bounded redacted output, timeout/abort) and
+`src/server.ts` wires that runner into the `secrets.run` tool; their tests use synthetic local scripts, never a real
+secret or target machine.
+
+## Off-screen Desktop captures (Windows)
+
+Checked on Desktop 2.6.6. The harness copies `gui/` into a temp folder, replaces only the `Server` and `Secrets`
+service lines with made-up stand-ins and opens the real panel through `opencode-secrets.open` in a scratch
+`RUNE_DIRS_ROOT` profile; it never shows a window, reads the owner's profile, unlocks a real vault or uses the network.
 
 ```powershell
-$env:npm_config_script_shell = (Get-Process -Id $PID).Path
-npx --yes bun install --backend=copyfile --frozen-lockfile
-npx --yes bun run typecheck
-npx --yes bun run build
-node --check dist/gui-experimental.cjs
-node tests/check-gui-bundle.mjs dist/gui-experimental.cjs
+$env:SECRETS_OFFSCREEN_EXE = "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\opencode-desktop.exe"
+node tests/panel-appearance.mjs <out dir> locked:dark populated:light
 ```
 
-The PowerShell setting is only for this process: npm's default Windows
-shell drops UNC working directories. A locally installed Windows Bun can
-run the same package scripts directly without that npm setting. The Node
-wrapper runs the normal TypeScript and Vite configs from a unique temporary
-native-drive copy, then writes the successful GUI bundle back to the
-checkout and removes the copy. No drive mapping, WSL command, or global
-configuration change is needed. Native Windows and POSIX builds run directly
-in the checkout. The launcher uses the locked TypeScript compiler's platform
-resolver; rerun these checks when updating TypeScript.
+States: `locked`, `create`, `populated`, `empty`, `narrow`, `detail`, `new`, `recipes`, `activity`, `settings`,
+`approvals`, `approvals-notice`, `error`, `loading`, `command-recipe`, `command-form`, `command-approval` (the command states also have
+`-narrow` variants at 820x800), `long-approval-narrow` (a request whose command and folder have no spaces), `edit` and `replace` (the secret detail's edit and replace-value modes), `confirm`
+(the Reveal passphrase dialog), `change` (the Change passphrase dialog), and the hover states `lockHover`,
+`recipesHover` and `menuHover`, which move a synthetic pointer (never the system pointer) over a header icon; theme
+`dark` (default) or `light`. The harness pins the reviewed Desktop 2.6.6 executable and library hashes, writes
+`<state>-<theme>.png`, and fails unless the drawn tree contains the state's expected text and no `Stopped drawing`;
+a hover state fails unless the host draws that icon's tooltip, because the accessible label alone is always in the tree. `SECRETS_TREE_DIR`, `SECRETS_KEEP_ROOT`
+and `SECRETS_DEBUG` keep trees, the scratch folder or host output. The card 12.5 captures and the vision review are in
+`docs/planning/evidence/vf-12-5-remaining-2-6-20261218/sec-secrets/`; the command recipe form/list/approval captures
+are in `docs/planning/evidence/vf-secrets-command-recipes-20261220/captures/`. The 2026-12-21 visual-standard pass (Kanban vocabulary: strong titles, weak meta, one header bar with icon
+actions, filled cards, labelled Security buttons instead of a menu) and its vision checklist are in
+`docs/planning/evidence/vf-12-5-remaining-2-6-20261218/visual-standard/secrets/`; README images were scaled from
+those captures (`demo.gif` from locked -> populated -> detail -> command-recipe -> populated).
 
-## Disposable Desktop acceptance
+## Disposable-profile acceptance
 
-- Use a test-only home/profile and a project outside the shared checkout. All
-  runtime files, including the service descriptor, config, database and vault,
-  must stay inside the disposable profile. Bind a dedicated loopback port and
-  verify the shared listener is unchanged. Do not use the Desktop `local`
-  server channel to isolate a launch.
-- The `OPENCODE_SECRETS_ISOLATED_PROFILE` and `OPENCODE_TEST_HOME` values must
-  identify the same canonical test root. `OPENCODE_CONFIG_DIR` and project
-  directories must be contained within it, and `OPENCODE_DB` must identify that
-  root's `opencode.db`. A Desktop test launch also needs
-  `OPENCODE_DESKTOP_TEST_ROOT` and separate user-data/state directories.
-- Load only Secrets besides built-ins. Exercise both themes, entry points,
-  lifecycle/management, approval actions, agent notices, Activity, two-window
-  behavior, and the mobile entry. Use synthetic values only. Verify clipboard
-  behavior only where the clipboard itself is isolated from the owner's data.
-- For tool tests, use the trusted in-process transport seam and a synthetic
-  provider/session. Assert the fixed origin, destination and authorization
-  header without printing the header. Do not send a real GitHub dispatch.
-- On the final build, stop the disposable app and server. Sweep the database
-  (including WAL/SHM if present), logs, Desktop app data, vault and applicable
-  temporary directories in UTF-8 and UTF-16LE. Generate a fresh canary in
-  memory; do not put it in argv or print it. Record the scan command, roots,
-  counts, skips/errors and hits without recording the raw value. A skipped
-  required file or any hit is not a pass.
-
-## Known host limitations
-
-- Below 768 px, the host's **More…** trigger is keyboard reachable but has
-  no visible focus cue in OpenCode Desktop 2.3.2. It is host chrome; the
-  plugin does not style it. The Secrets row inside the host drawer shows
-  the host's focus background.
-- Destructive confirmations use the host danger dialog. It shows one
-  danger action rather than a `contrast` button.
-
-Checkpoint results belong with the binding plan, not this testing guide.
+- `OPENCODE_SECRETS_ISOLATED_PROFILE` and `OPENCODE_TEST_HOME` isolate vault tests; validation must pass and the
+  plugin never falls back to the owner's vault. Never point test profiles at a real vault.
+- Tool tests use the in-process transport seam and a synthetic provider/session; assert the fixed origin, destination
+  and authorization header without printing the header. Never send a real GitHub dispatch.
+- Use synthetic values only; a skipped required check or a canary hit fails the test run.

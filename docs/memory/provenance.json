@@ -1,25 +1,51 @@
 {
   "notes": {
-    "credential-policy": {
-      "applied": "2026-11-23T15:36:04+00:00",
-      "note_sha256": "8c981734775907ffc5a1cf222b2432cc871f8a8741d440e9b171d9ac094aa9ba",
+    "browser-fill-and-stay-unlocked": {
+      "applied": "2026-12-22T03:46:02+00:00",
+      "note_sha256": "4dff4c6e543bec5529f2ad57321b047a02cdb6112ac4dfbc26bad00685b825cf",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-23T15:36:04+00:00",
-        "reference": "planning conversation 2026-11-22; sources re-reviewed 2026-11-23 after additive scrubber commit 0696648"
+        "recorded": "2026-12-22T03:46:02+00:00",
+        "reference": "Card mxwlspog-y-gmqo17: re-checked after the Requests tab change; claims unchanged"
       },
       "sources": {
-        "src/tools.ts": "15a0c876e6e6ebd28cd1e5fc6abf35bd26e6fe46c47d0de925f9b2f02f1130ad",
-        "src/vault.ts": "852e398f363fbc86395018ab89c4c69210acad5bb1034801a03f0dc4d02ef36b"
+        "SECURITY.md": "f19be8f9be8ed6f284dc6738b603406f7f428abd7fab44606eb535308c9c6676",
+        "docs/GUI-2.6.md": "e49ce50c34b2c85e8545d07893fe233e5e14947a514b6f947fc99f2931aa21fd",
+        "gui/init.js": "1a2609b367d224ec5ab2ca36041dd0602682119d7d3fdb4a8987f3115a5ffa38",
+        "gui/lib/state.js": "303d26e80534cf31609773147e4fcf3d1ffafb515e6d174bb60e642c3c87ba5e",
+        "src/fills.ts": "ab3f295b9aa7ab1490782893a1429fe3f0f5e31d7a0d0593b01f45a075146acc",
+        "src/server.ts": "05bc477d3f277feff0fdcdd71b64822a61fd67ac07b1a10ccf461712e59f7b07",
+        "src/tools.ts": "3449d105f4a5fe0c4073043a3ebdfa90a4dd64896f04c45c4a59d4accd7b6f27",
+        "src/vault.ts": "09e5e95c57a530193560fdd05fe9ddcdc4669d4c2555f2d610f9cb798cacb9e1"
       },
-      "updated": "2026-11-22",
-      "verified": "2026-11-23"
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
+    },
+    "credential-policy": {
+      "applied": "2026-12-20T09:29:45+00:00",
+      "note_sha256": "42d96df1a59ca62f4dd29145779f8246ceb71b169e2f78af3530ff6f582e10c9",
+      "origin": "user-instruction",
+      "review": {
+        "basis": "user-instruction",
+        "recorded": "2026-12-20T09:29:45+00:00",
+        "reference": "Owner instruction 2026-12-17: keep memory lean and current; same claims, no dated re-verification history, test counts or logs"
+      },
+      "sources": {
+        "src/tools.ts": "3449d105f4a5fe0c4073043a3ebdfa90a4dd64896f04c45c4a59d4accd7b6f27",
+        "src/vault.ts": "09e5e95c57a530193560fdd05fe9ddcdc4669d4c2555f2d610f9cb798cacb9e1"
+      },
+      "updated": "2026-12-17",
+      "verified": "2026-12-17"
     },
     "dedicated-tool-original": {
       "applied": "2026-11-23T17:08:53+00:00",
+      "archive": "docs/memory/archive/dedicated-tool-original.md",
+      "lifecycle": "merged",
       "note_sha256": "5148e3a252e82537d8fe9cf833d7a7d92f8318c4b11d4af530c2cc7663b3ce36",
       "origin": "user-instruction",
+      "redirect": "trusted-build-recipes",
+      "retiredAt": "2026-11-28T17:58:14+00:00",
       "review": {
         "basis": "user-instruction",
         "recorded": "2026-11-23T17:08:53+00:00",
@@ -33,73 +59,153 @@
       "verified": "2026-11-23"
     },
     "enabled-normal-profile": {
-      "applied": "2026-11-23T17:09:36+00:00",
-      "note_sha256": "5484f96e4c9922d7de235f2054fa6ffb9604eb1b07fb6e6304b9b20cdc9066e2",
+      "applied": "2026-12-22T04:19:47+00:00",
+      "note_sha256": "07ab14aa2fda7b11c96614cef5a94341225304e2974c922f75c0b444530247ab",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-23T17:09:36+00:00",
-        "reference": "question-tool answer 2026-11-23: Enable it for real use"
+        "recorded": "2026-12-22T04:19:47+00:00",
+        "reference": "Card mxwlspog-y-gmqo17: re-checked after the Requests tab change; claims unchanged"
       },
       "sources": {
-        "SECURITY.md": "3c9f2e91ec0fadb12f22a04c65c630b7355a60efad4fe5df68212351b070069e",
+        "SECURITY.md": "f19be8f9be8ed6f284dc6738b603406f7f428abd7fab44606eb535308c9c6676",
+        "docs/TESTING.md": "7b85bf1e14839716f328cb89ec709f03651ceefb60df8c60e1d051294cd41906",
         "src/isolation.ts": "c31ff0605641ae91381bc607a48507b1b2a5eba5e82ebe7bd34614cf2055e0b9"
       },
-      "updated": "2026-11-23",
-      "verified": "2026-11-23"
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
     },
-    "passphrase-vault": {
-      "applied": "2026-11-23T15:36:04+00:00",
-      "note_sha256": "01cc195f54c47d2dda8192cd57d633194ca878906091dcc50ea25b0710684b63",
+    "owner-approved-command-recipes": {
+      "applied": "2026-12-22T03:47:30+00:00",
+      "note_sha256": "accc5cf32091f90de93e4017b9a9089779d10392c2121c7e032a92d42bcea1d7",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-23T15:36:04+00:00",
-        "reference": "planning conversation 2026-11-22; sources re-reviewed 2026-11-23 after additive scrubber commit 0696648"
+        "recorded": "2026-12-22T03:47:30+00:00",
+        "reference": null
+      },
+      "sources": {
+        "SECURITY.md": "f19be8f9be8ed6f284dc6738b603406f7f428abd7fab44606eb535308c9c6676",
+        "src/command.ts": "3c29d283f5c615c22145d380704e694209117aea93552c4408c886e57ca1391a",
+        "src/recipes.ts": "053c89c987c69f5fed9fbce935edd1a742201afe5e24214efe8e89037888a996",
+        "src/tools.ts": "3449d105f4a5fe0c4073043a3ebdfa90a4dd64896f04c45c4a59d4accd7b6f27"
+      },
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
+    },
+    "passphrase-vault": {
+      "applied": "2026-12-20T09:29:46+00:00",
+      "note_sha256": "36bc74868c40d17cbd384694c713fa811b5b75941e4255c86e6fa82be69a5edf",
+      "origin": "user-instruction",
+      "review": {
+        "basis": "user-instruction",
+        "recorded": "2026-12-20T09:29:46+00:00",
+        "reference": "Owner instruction 2026-12-17: keep memory lean and current; same claims, no dated re-verification history, test counts or logs"
       },
       "sources": {
         "src/crypto.ts": "5464f090cf27f4a2ba7dc281955fceb6d3f025a89e142cd29ae1915e5fd2d350",
-        "src/vault.ts": "852e398f363fbc86395018ab89c4c69210acad5bb1034801a03f0dc4d02ef36b"
+        "src/vault.ts": "09e5e95c57a530193560fdd05fe9ddcdc4669d4c2555f2d610f9cb798cacb9e1"
       },
-      "updated": "2026-11-22",
-      "verified": "2026-11-23"
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
     },
     "private-component": {
-      "applied": "2026-11-23T07:14:32+00:00",
-      "note_sha256": "d6d7b9a339ec218a707cf8afcf70a9ed1a7089e56bcffc98067b4eb21d67ffae",
+      "applied": "2026-12-20T08:33:49+00:00",
+      "note_sha256": "36ec22aedafa90616a33fdd5caf808e7d1d47f84d57ef89786a4e1a1b8c6f9c9",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-23T07:14:32+00:00",
-        "reference": "planning conversation 2026-11-22 (existing decision; source hashes revalidated for the build-script-only change)"
+        "recorded": "2026-12-20T08:33:49+00:00",
+        "reference": null
       },
       "sources": {
         "docs/PORTING.md": "1f78ba91450f831cae389957360e459352e67e6093605e12f7d99d68da446734",
-        "package.json": "dde7f4273a75ca176771e62b7bee4ac96f9a6a62dcaa974faf0f1f0cc7df4803"
+        "package.json": "541832b441e7550044e689e927c7497f494895c32d2dab713411d8fa2f7cea6e"
       },
-      "updated": "2026-11-22",
-      "verified": "2026-11-23"
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
     },
     "project-scope": {
-      "applied": "2026-11-23T15:36:04+00:00",
-      "note_sha256": "0a75f2e174459c10ba2723695e4504ea90d617fb244057293f70e8082cd20729",
+      "applied": "2026-12-20T09:29:47+00:00",
+      "note_sha256": "8177ccfaab6d123e8a7b5095085c441062c0356239d8536cb1c37f9450af768f",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-23T15:36:04+00:00",
-        "reference": "planning conversation 2026-11-22; sources re-reviewed 2026-11-23 after additive scrubber commit 0696648"
+        "recorded": "2026-12-20T09:29:47+00:00",
+        "reference": "Owner instruction 2026-12-17: keep memory lean and current; same claims, no dated re-verification history, test counts or logs"
       },
       "sources": {
         "src/policy.ts": "166414ede06b7ece9d3b5ea65243bb4a10d0a8fdc0394096955b2ffcf6ed96a9",
-        "src/vault.ts": "852e398f363fbc86395018ab89c4c69210acad5bb1034801a03f0dc4d02ef36b"
+        "src/vault.ts": "09e5e95c57a530193560fdd05fe9ddcdc4669d4c2555f2d610f9cb798cacb9e1"
       },
-      "updated": "2026-11-22",
-      "verified": "2026-11-23"
+      "updated": "2026-12-17",
+      "verified": "2026-12-17"
+    },
+    "requests-tab-destination-first": {
+      "applied": "2026-12-22T04:19:39+00:00",
+      "note_sha256": "73230e65f1f929095725b3197c4b4e62f0a7a82ece520b8abf9e2073f27dbb27",
+      "origin": "unknown",
+      "review": {
+        "basis": "unknown",
+        "recorded": "2026-12-22T04:19:39+00:00",
+        "reference": null
+      },
+      "sources": {
+        "README.md": "8c12bac65b3704a906767fd4339d9cfd2f2753f2ee14edf877a020e4c0325621",
+        "gui/lib/views.js": "d28ffbdd20533f39b42685b1ce246598c5a73b0f6c3094e370a70ec6e3eae21f",
+        "src/recipes.ts": "053c89c987c69f5fed9fbce935edd1a742201afe5e24214efe8e89037888a996",
+        "tests/gui-page.test.mjs": "56cafc7cec3debec7e1671889f8f2d0e47ac16f4feaf7ffeee9a34041e519b67"
+      },
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
+    },
+    "secrets-2-6-psychoscript-port": {
+      "applied": "2026-12-22T04:20:00+00:00",
+      "note_sha256": "8d99402d663da8aeb8034710457ec41855a208e222eb3220050fcf17a2a0c965",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T04:20:00+00:00",
+        "reference": "Card mxwlspog-y-gmqo17: re-checked after the Requests tab change; claims unchanged"
+      },
+      "sources": {
+        "docs/GUI-2.6.md": "e49ce50c34b2c85e8545d07893fe233e5e14947a514b6f947fc99f2931aa21fd",
+        "gui/init.js": "1a2609b367d224ec5ab2ca36041dd0602682119d7d3fdb4a8987f3115a5ffa38",
+        "gui/lib/state.js": "303d26e80534cf31609773147e4fcf3d1ffafb515e6d174bb60e642c3c87ba5e",
+        "gui/lib/views.js": "d28ffbdd20533f39b42685b1ce246598c5a73b0f6c3094e370a70ec6e3eae21f",
+        "gui/plugin.toml": "d978adb2e9cf02ecbbd7c8c0413f7851fa0a75daea3129bd64c1acf0826eff4f",
+        "src/server.ts": "05bc477d3f277feff0fdcdd71b64822a61fd67ac07b1a10ccf461712e59f7b07",
+        "src/validation.ts": "cc1af9a14867291815770ac36a7f208669a4d0a8894bfe42fbbe4c4a53dcd8cc",
+        "tests/gui-page.test.mjs": "56cafc7cec3debec7e1671889f8f2d0e47ac16f4feaf7ffeee9a34041e519b67"
+      },
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
+    },
+    "settings-security-buttons": {
+      "applied": "2026-12-22T04:20:08+00:00",
+      "note_sha256": "a65eab6a716d5d9a66259784b90b741608aedd1529df88554f4b6f69c62c5d57",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T04:20:08+00:00",
+        "reference": "2.6.5 capture showed an unlabelled Vault actions menu beside Save; the 2026-12-21 visual pass replaced it with named Security rows; npm run verify exit 0 in plugins/secrets"
+      },
+      "sources": {
+        "README.md": "8c12bac65b3704a906767fd4339d9cfd2f2753f2ee14edf877a020e4c0325621",
+        "gui/lib/views.js": "d28ffbdd20533f39b42685b1ce246598c5a73b0f6c3094e370a70ec6e3eae21f",
+        "tests/gui-page.test.mjs": "56cafc7cec3debec7e1671889f8f2d0e47ac16f4feaf7ffeee9a34041e519b67"
+      },
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
     },
     "shell-delivery-proposal": {
       "applied": "2026-11-23T17:08:53+00:00",
+      "archive": "docs/memory/archive/shell-delivery-proposal.md",
+      "lifecycle": "merged",
       "note_sha256": "0ab8fa0414d731cbb92fb4c08ceb4f855e55a59157da91ee51374dd6532f5272",
       "origin": "user-instruction",
+      "redirect": "trusted-build-recipes",
+      "retiredAt": "2026-11-28T17:57:56+00:00",
       "review": {
         "basis": "user-instruction",
         "recorded": "2026-11-23T17:08:53+00:00",
@@ -112,38 +218,55 @@
       "updated": "2026-11-22",
       "verified": "2026-11-23"
     },
-    "token-only": {
-      "applied": "2026-11-23T17:08:54+00:00",
-      "note_sha256": "b6a4f37afe3eb4581200acdb03889ffaab27300066b82a2e7d1a97eec9f58249",
+    "sidebar-entry-fallback": {
+      "applied": "2026-12-22T03:04:08+00:00",
+      "note_sha256": "6d0f1ce787a6fac27cc7f018922b76ca87ed8fb01dbe5f8b227ff3b451dbc690",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-23T17:08:54+00:00",
-        "reference": "sources re-reviewed 2026-11-23 after the owner chose to enable Secrets in the normal profile"
+        "recorded": "2026-12-22T03:04:08+00:00",
+        "reference": "Card mxwlspog-y-gmqo17: re-checked after the Requests tab change; claims unchanged"
       },
       "sources": {
-        "README.md": "7f6f6e274db556e9af0ddaf5abccc3d58440bedbf5d20d2c50d31d2c105ef214",
-        "src/vault.ts": "852e398f363fbc86395018ab89c4c69210acad5bb1034801a03f0dc4d02ef36b"
+        "gui/init.js": "1a2609b367d224ec5ab2ca36041dd0602682119d7d3fdb4a8987f3115a5ffa38",
+        "gui/lib/sidebar-rows.js": "035b410ed04b2621d86e5a0290428e6856e5528c522a55ab68e0a9910a2c8722",
+        "gui/plugin.toml": "d978adb2e9cf02ecbbd7c8c0413f7851fa0a75daea3129bd64c1acf0826eff4f"
       },
-      "updated": "2026-11-22",
-      "verified": "2026-11-23"
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "token-only": {
+      "applied": "2026-12-22T03:48:43+00:00",
+      "note_sha256": "01882f5580ddb1484af5fff20027d314cc17c3ef84d79103a3d11417da2efdbe",
+      "origin": "user-instruction",
+      "review": {
+        "basis": "user-instruction",
+        "recorded": "2026-12-22T03:48:43+00:00",
+        "reference": "Card mxwlspog-y-gmqo17: re-checked after the Requests tab change; claims unchanged"
+      },
+      "sources": {
+        "README.md": "8c12bac65b3704a906767fd4339d9cfd2f2753f2ee14edf877a020e4c0325621",
+        "src/vault.ts": "09e5e95c57a530193560fdd05fe9ddcdc4669d4c2555f2d610f9cb798cacb9e1"
+      },
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
     },
     "trusted-build-recipes": {
-      "applied": "2026-11-23T17:08:54+00:00",
-      "note_sha256": "e03100711cf0614e96d814ca7b27b5f1b3f0e6949793a05c36c199464dc7d060",
+      "applied": "2026-12-22T03:49:03+00:00",
+      "note_sha256": "46380b380a92efe7b17cb2059a8d4dcebf1e35e4456b71b3936722f7a7602843",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-23T17:08:54+00:00",
-        "reference": "sources re-reviewed 2026-11-23 after the owner chose to enable Secrets in the normal profile"
+        "recorded": "2026-12-22T03:49:03+00:00",
+        "reference": "Owner instruction 2026-12-17: keep memory lean and current; same claims, no dated re-verification history, test counts or logs"
       },
       "sources": {
-        "SECURITY.md": "3c9f2e91ec0fadb12f22a04c65c630b7355a60efad4fe5df68212351b070069e",
-        "src/recipes.ts": "2ce8df74e65a9ea7c771e54094b9ad53e2ac02c21b91467847030290201ae003",
-        "src/server.ts": "4b5175061b674e50e2bf5c497dbf79b9a80239bc95c8a723607d49d0a3b665db"
+        "SECURITY.md": "f19be8f9be8ed6f284dc6738b603406f7f428abd7fab44606eb535308c9c6676",
+        "src/recipes.ts": "053c89c987c69f5fed9fbce935edd1a742201afe5e24214efe8e89037888a996",
+        "src/server.ts": "05bc477d3f277feff0fdcdd71b64822a61fd67ac07b1a10ccf461712e59f7b07"
       },
-      "updated": "2026-11-22",
-      "verified": "2026-11-23"
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
     }
   },
   "version": 1

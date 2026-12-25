@@ -1,5 +1,5 @@
 import type { CredentialInput } from "./vault"
-import { validateVariable } from "./validation"
+import { siteOrigin, validateVariable } from "./validation"
 
 export const POLICIES = [{ value: "ask", label: "Ask each time" }, { value: "allow", label: "Always allow" }, { value: "deny", label: "Deny" }] as const
 
@@ -16,7 +16,9 @@ export function validProject(input: string) {
 export function validMetadata(input: CredentialInput, existing: readonly string[] = []) {
   return !!input.name.trim() && input.name.trim().length <= 128 && validateVariable(input.variable, existing) &&
     (input.description?.length ?? 0) <= 512 && (input.projects?.length ?? 0) <= 32 &&
-    (input.projects ?? []).every(validProject) && POLICIES.some(({ value }) => value === input.policy)
+    (input.projects ?? []).every(validProject) && POLICIES.some(({ value }) => value === input.policy) &&
+    (input.sites?.length ?? 0) <= 16 && (input.sites ?? []).every((site) => siteOrigin(site) !== undefined) &&
+    new Set(input.sites ?? []).size === (input.sites?.length ?? 0)
 }
 
 export function validSecretValue(value: string) {

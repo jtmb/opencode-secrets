@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto"
 import type { RecipeApprovals } from "./approvals"
-import { type BuildRecipe, parseRecipe } from "./recipes"
+import type { FillOutcome, FillRequests } from "./fills"
+import { type Recipe, parseRecipe } from "./recipes"
 import { type CredentialInput, Vault, VaultError } from "./vault"
 
 const REVEAL_WINDOW = 60_000
@@ -27,9 +28,10 @@ export class VaultManagement {
   private readonly tokens = new Map<string, GuiAuthorization>()
   private queue: Promise<unknown> = Promise.resolve()
 
-  constructor(private readonly vault: Vault, private readonly now = Date.now, private readonly approvals?: RecipeApprovals) {}
+  constructor(private readonly vault: Vault, private readonly now = Date.now, private readonly approvals?: RecipeApprovals,
+    private readonly fills?: FillRequests) {}
 
-  invalidate() { this.tokens.clear(); this.approvals?.cancel() }
+  invalidate() { this.tokens.clear(); this.approvals?.cancel(); this.fills?.cancel() }
 
   private serialize<T>(callback: () => Promise<T>): Promise<T> {
     const next = this.queue.then(async () => {
@@ -178,7 +180,7 @@ export class VaultManagement {
     })
   }
 
-  async setRecipe({ token, recipe, credentialId }: Token & { recipe: BuildRecipe; credentialId: string }) {
+  async setRecipe({ token, recipe, credentialId }: Token & { recipe: Recipe; credentialId: string }) {
     return this.serialize(async () => {
       await this.requireToken(token)
       return this.vault.setRecipe(parseRecipe(recipe), credentialId)
@@ -203,6 +205,42 @@ export class VaultManagement {
     return this.serialize(async () => {
       await this.requireToken(token)
       if (!this.approvals?.decide(id, approved)) throw new ManagementError("UNAVAILABLE")
+    })
+  }
+
+  // Card 29: browser password fills. Only the unlocked panel's capability can see, claim or end a fill request.
+  async pendingFills({ token }: Token) {
+    return this.serialize(async () => {
+      await this.requireToken(token)
+      return this.fills?.list() ?? []
+    })
+  }
+
+  /**
+   * Claims one fill request and releases its value to the panel, which hands it to the Desktop main process for that
+   * single fill. Revalidated against the vault under its lock; a second claim, a changed secret or a lock fails.
+   */
+  async claimFill({ token, id, remember }: Token & { id: string; remember?: boolean }) {
+    return this.serialize(async () => {
+      await this.requireToken(token)
+      const authorization = this.fills?.claim(id, remember === true)
+      if (!authorization) throw new ManagementError("UNAVAILABLE")
+      let clear: Awaited<ReturnType<Vault["leaseFill"]>>
+      try { clear = await this.vault.leaseFill(authorization) }
+      catch (error) { this.fills?.finish(id, "changed"); throw error }
+      try { return { value: clear.value.toString("utf8"), site: authorization.site } } finally { clear.release() }
+    })
+  }
+
+  async finishFill({ token, id, outcome }: Token & { id: string; outcome: FillOutcome }) {
+    return this.serialize(async () => {
+      await this.requireToken(token)
+      // "Always on this site" takes effect only once the approved fill actually typed the password.
+      const claimed = this.fills?.claimed(id)
+      if (outcome === "filled" && claimed?.remember && claimed.authorization.policy === "ask") {
+        await this.vault.trustSite(claimed.authorization.credentialId, claimed.authorization.site).catch(() => undefined)
+      }
+      if (!this.fills?.finish(id, outcome)) throw new ManagementError("UNAVAILABLE")
     })
   }
 }

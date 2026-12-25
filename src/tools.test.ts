@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { RecipeTools, type Invocation } from "./tools"
@@ -138,6 +138,101 @@ test("cancelled tool cannot dispatch", async () => {
   const { tools, calls } = await fixture()
   await tools.run({ recipe: recipe.id }, { ...context, signal: AbortSignal.abort() })
   expect(calls.adapter).toBe(0)
+})
+
+const commandRecipe = {
+  id: "fixed-command", kind: "command", command: "/usr/bin/sudo",
+  args: ["-S", "/usr/bin/dpkg", "-i", "/tmp/update.deb"], cwd: "/srv/updates", newline: true,
+} as const
+const commandOutput = { status: "exited", exitCode: 0, output: "ok" } as const
+
+test("command recipe Ask binds the exact command, args, cwd and newline and returns the fixed result", async () => {
+  let approved: unknown
+  let commandCalls = 0
+  const { vault, entry, tools, project } = await fixture({
+    approve: async (request) => { approved = request; return true },
+    command: async () => { commandCalls++; return commandOutput },
+  })
+  await vault.setRecipe(commandRecipe, entry.id)
+  expect(await tools.run({ recipe: commandRecipe.id }, context)).toEqual(commandOutput)
+  expect(approved).toMatchObject({
+    sessionID: context.sessionID, project, operation: commandRecipe.id, variable: "CI_TOKEN",
+    destination: commandRecipe.command, ref: commandRecipe.cwd, args: [...commandRecipe.args], newline: true, valueVersion: 1,
+  })
+  expect(commandCalls).toBe(1)
+  expect(JSON.stringify(await vault.activity())).not.toContain(value.toString())
+})
+
+test("command recipe refuses denied, Deny-policy, out-of-scope, locked and cancelled runs without executing", async () => {
+  let calls = 0
+  const stub = async () => { calls++; return commandOutput }
+  const denied = await fixture({ approve: async () => false, command: stub })
+  await denied.vault.setRecipe(commandRecipe, denied.entry.id)
+  expect((await denied.tools.run({ recipe: commandRecipe.id }, context)).status).toBe("unavailable")
+  const denyPolicy = await fixture({ command: stub }, "deny")
+  await denyPolicy.vault.setRecipe(commandRecipe, denyPolicy.entry.id)
+  expect((await denyPolicy.tools.run({ recipe: commandRecipe.id }, context)).status).toBe("unavailable")
+  const scopeProject = await fixture({ command: stub })
+  const parent = join(scopeProject.project, "..")
+  const outOfScope = await fixture({ command: stub, directory: async () => parent })
+  await outOfScope.vault.setRecipe(commandRecipe, outOfScope.entry.id)
+  expect((await outOfScope.tools.run({ recipe: commandRecipe.id }, context)).status).toBe("unavailable")
+  const locked = await fixture({ command: stub })
+  await locked.vault.setRecipe(commandRecipe, locked.entry.id)
+  await locked.vault.lock()
+  expect((await locked.tools.run({ recipe: commandRecipe.id }, context)).status).toBe("locked")
+  const cancelled = await fixture({ command: stub })
+  await cancelled.vault.setRecipe(commandRecipe, cancelled.entry.id)
+  expect((await cancelled.tools.run({ recipe: commandRecipe.id }, { ...context, signal: AbortSignal.abort() })).status).toBe("unavailable")
+  expect(calls).toBe(0)
+})
+
+test("command recipe Always allow skips Ask and still rechecks the binding after approval", async () => {
+  let calls = 0
+  const allowed = await fixture({ command: async () => { calls++; return commandOutput } }, "allow")
+  await allowed.vault.setRecipe(commandRecipe, allowed.entry.id)
+  expect(await allowed.tools.run({ recipe: commandRecipe.id }, context)).toEqual(commandOutput)
+  expect(calls).toBe(1)
+  const changed = await fixture({
+    command: async () => { calls++; return commandOutput },
+    approve: async () => { await changed.vault.setRecipe({ ...commandRecipe, args: ["-S", "changed"] }, changed.entry.id); return true },
+  })
+  await changed.vault.setRecipe(commandRecipe, changed.entry.id)
+  expect((await changed.tools.run({ recipe: commandRecipe.id }, context)).status).toBe("unavailable")
+  expect(calls).toBe(1)
+  expect((await changed.tools.run({ recipe: commandRecipe.id, args: ["-S", "agent"] }, context)).status).toBe("unavailable")
+})
+
+test("command recipe redacts the real runner output and records a non-zero exit as audit exitCode 1", async () => {
+  const { vault, entry, project, tools } = await fixture({
+    approve: async () => true,
+    adapter: async () => "unavailable",
+  })
+  const dir = join(project, "bin")
+  await mkdir(dir)
+  const script = join(dir, "echo.mjs")
+  await writeFile(script, "const chunks = []; for await (const c of process.stdin) chunks.push(c); process.stdout.write(Buffer.concat(chunks).toString('utf8') + '\\n'); process.exit(2)", "utf8")
+  await vault.setRecipe({ id: "echo-stdin", kind: "command", command: process.execPath, args: [script], cwd: dir, newline: false }, entry.id)
+  const result = await tools.run({ recipe: "echo-stdin" }, context)
+  expect(result.status).toBe("exited")
+  if (result.status !== "exited") throw new Error("expected exited")
+  expect(result.exitCode).toBe(2)
+  expect(result.output).toContain("[REDACTED]")
+  expect(result.output).not.toContain(value.toString())
+  const entries = await vault.activity()
+  expect(entries.at(-1)).toMatchObject({ decision: "approved", operation: "echo-stdin", variables: ["CI_TOKEN"], valueVersions: [1], exitCode: 1 })
+  expect(JSON.stringify([result, entries])).not.toContain(value.toString())
+})
+
+test("command runner failure cannot expose the value through result, error or audit", async () => {
+  const { vault, entry, tools } = await fixture({
+    command: async () => { throw new Error(value.toString()) },
+  })
+  await vault.setRecipe(commandRecipe, entry.id)
+  const result = await tools.run({ recipe: commandRecipe.id }, context)
+  expect(result.status).toBe("unavailable")
+  const entries = await vault.activity()
+  expect(JSON.stringify([result, entries])).not.toContain(value.toString())
 })
 
 test("scrubber rewrites a canary in a fake read result's content, output and error.message", async () => {
